@@ -1,0 +1,15 @@
+{
+  "name": "SlotTrack — Slotcar Track Planner & 3D Simulator",
+  "short_name": "SlotTrack",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#111419",
+  "theme_color": "#d93838",
+  "icons": [
+    {
+      "src": "./favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

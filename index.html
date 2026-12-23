@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#d93838">
+  <title>SlotTrack v0.1.0 — Slotcar Track Planner &amp; 3D Simulator</title>
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <img src="./favicon.svg" alt="SlotTrack" class="brand-logo" width="28" height="28">
+        <div class="brand-text">
+          <div class="brand-title-row">
+            <span class="brand-name">SlotTrack</span>
+            <span id="app-version" class="version-badge">v0.1.0</span>
+          </div>
+          <span class="brand-sub" data-i18n="app.subtitle">Slotcar Streckenplaner &amp; 3D-Simulator</span>
+        </div>
+      </div>
+
+      <nav class="main-nav" aria-label="Primary">
+        <button type="button" class="nav-btn active" data-view="editor" data-i18n="nav.editor">2D Planer</button>
+        <button type="button" class="nav-btn nav-drive" data-view="drive" data-i18n="nav.drive">3D Fahren</button>
+        <button type="button" class="nav-btn" data-view="inventory" data-i18n="nav.inventory">Meine Teile &amp; Zufall</button>
+        <button type="button" class="nav-btn" data-view="room" data-i18n="nav.room">Raum</button>
+        <button type="button" class="nav-btn" data-view="bom" data-i18n="nav.bom">Stückliste</button>
+      </nav>
+
+      <div class="top-actions">
+        <div class="lang-switch" role="group" aria-label="Language">
+          <button type="button" class="lang-btn" data-lang="de">DE</button>
+          <button type="button" class="lang-btn" data-lang="en">EN</button>
+        </div>
+        <button type="button" id="btn-share" class="icon-btn" data-i18n-title="nav.share" data-i18n-aria="nav.share">🔗</button>
+        <button type="button" id="btn-export" class="icon-btn" data-i18n-title="nav.export" data-i18n-aria="nav.export">⬇</button>
+        <button type="button" id="btn-import" class="icon-btn" data-i18n-title="nav.import" data-i18n-aria="nav.import">⬆</button>
+        <input type="file" id="import-file" accept=".json,application/json" hidden>
+      </div>
+    </header>
+
+    <!-- VIEW 1: 2D Track Editor -->
+    <section id="view-editor" class="view active">
+      <div class="editor-toolbar">
+        <label class="field-inline">
+          <span data-i18n="sys.label">System</span>
+          <select id="sel-system"></select>
+        </label>
+        <label class="field-inline">
+          <span data-i18n="lanes.label">Spuren</span>
+          <select id="sel-lanes"></select>
+        </label>
+        <label class="field-inline">
+          <span data-i18n="preset.label">Vorlage</span>
+          <select id="sel-preset"></select>
+        </label>
+
+        <div class="toolbar-sep"></div>
+
+        <button type="button" id="btn-undo" class="tool-btn" data-i18n-title="ed.undo">↩</button>
+        <button type="button" id="btn-redo" class="tool-btn" data-i18n-title="ed.redo">↪</button>
+        <button type="button" id="btn-auto-borders" class="tool-btn" data-i18n="ed.autoBorders">Auto-Randstreifen</button>
+        <button type="button" id="btn-auto-close" class="tool-btn" data-i18n="ed.autoClose">Auto-Schließen</button>
+        <button type="button" id="btn-rotate45" class="tool-btn" data-i18n="ed.rotate45">Drehen 45°</button>
+        <button type="button" id="btn-fit-room" class="tool-btn" data-i18n="ed.fitRoom">In Raum einpassen</button>
+        <button type="button" id="btn-fit-view" class="tool-btn" data-i18n="ed.fitView">Ansicht zentrieren</button>
+        <button type="button" id="btn-clear" class="tool-btn danger" data-i18n="ed.clear">Leeren</button>
+        <button type="button" id="btn-quick-rand" class="tool-btn accent-outline" data-i18n="ed.randomize">Zufallsstrecke</button>
+        <button type="button" id="btn-drive3d" class="tool-btn primary" data-i18n="ed.drive3d">In 3D fahren</button>
+      </div>
+
+      <div class="editor-grid">
+        <!-- Parts Palette -->
+        <aside class="palette-panel">
+          <div id="palette-cats" class="palette-cats"></div>
+          <div id="palette-list" class="palette-list"></div>
+        </aside>
+
+        <!-- Center Canvas + Stats Strip -->
+        <div class="canvas-stage">
+          <canvas id="editor-canvas" class="editor-canvas"></canvas>
+          <div id="stats-strip" class="stats-strip"></div>
+        </div>
+
+        <!-- Piece Inspector -->
+        <aside class="inspector-panel">
+          <h3 data-i18n="ed.selected">Ausgewähltes Teil</h3>
+          <div id="inspector-body" class="inspector-body"></div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- VIEW 2: 3D Driving Viewport -->
+    <section id="view-drive" class="view view-drive">
+      <div class="drive-wrap">
+        <canvas id="drive-canvas" class="drive-canvas"></canvas>
+
+        <!-- Loading Overlay -->
+        <div id="drive-loading" class="drive-loading" hidden>
+          <div class="spinner"></div>
+          <p data-i18n="drive.loading">Lade Vulture V5.R &amp; 3D-Strecke …</p>
+        </div>
+
+        <!-- Minimal Top Driving HUD (NO trick names / combo banners!) -->
+        <div class="drive-hud-top">
+          <button type="button" id="btn-drive-back" class="hud-btn" data-i18n="drive.back">Planer</button>
+
+          <div class="hud-telemetry">
+            <div class="tele-chip tele-speed"><strong id="tele-speed">0</strong> <span data-i18n="drive.speed">km/h</span></div>
+            <div class="tele-chip"><span data-i18n="drive.lap">Runde</span> <strong id="tele-lap">0</strong> · <span id="tele-time">0.00</span>s</div>
+            <div class="tele-chip hide-sm"><span data-i18n="drive.best">Best</span> <strong id="tele-best">—</strong></div>
+            <div class="tele-chip"><span data-i18n="drive.drift">Drift</span> <strong id="tele-drift">0°</strong></div>
+            <div class="tele-chip hide-sm"><span data-i18n="drive.lane">Spur</span> <strong id="tele-lane">1</strong></div>
+            <div id="tele-deslot" class="tele-chip deslot-badge" hidden data-i18n="drive.deslot">ABFLUG</div>
+          </div>
+
+          <div class="hud-buttons">
+            <button type="button" id="btn-cam-toggle" class="hud-btn" data-i18n="drive.cam">Kamera</button>
+            <button type="button" id="btn-setup-toggle" class="hud-btn" data-i18n="drive.setup">Setup</button>
+            <button type="button" id="btn-audio-toggle" class="hud-btn" data-i18n="drive.audio">Ton</button>
+            <button type="button" id="btn-car-reset" class="hud-btn" data-i18n="drive.reset">Reset</button>
+          </div>
+        </div>
+
+        <!-- Collapsible Car Parameters Drawer -->
+        <aside id="drawer-setup" class="drive-drawer drawer-right" hidden>
+          <div class="drawer-head">
+            <h3 data-i18n="drive.paramsTitle">Fahrzeug-Parameter (Vulture V5.R)</h3>
+            <button type="button" class="drawer-close" data-close="drawer-setup">×</button>
+          </div>
+          <p class="drawer-note" data-i18n="drive.physicsModel"></p>
+
+          <label class="slider-row">
+            <span><span data-i18n="drive.magnet">Magnetkraft</span> <strong id="val-magnet">45%</strong></span>
+            <input type="range" id="inp-magnet" min="0" max="100" step="1" value="45">
+          </label>
+          <label class="slider-row">
+            <span><span data-i18n="drive.weight">Gewicht</span> <strong id="val-weight">88 g</strong></span>
+            <input type="range" id="inp-weight" min="55" max="150" step="1" value="88">
+          </label>
+          <label class="slider-row">
+            <span><span data-i18n="drive.topSpeed">Geschwindigkeit</span> <strong id="val-speed">75%</strong></span>
+            <input type="range" id="inp-speed" min="30" max="100" step="1" value="75">
+          </label>
+          <label class="slider-row">
+            <span><span data-i18n="drive.maxDrift">Max. Driftwinkel</span> <strong id="val-drift">42°</strong></span>
+            <input type="range" id="inp-drift" min="10" max="65" step="1" value="42">
+          </label>
+          <label class="slider-row">
+            <span><span data-i18n="drive.guidePos">Position des Leitkiels</span> <strong id="val-guide">0 mm</strong></span>
+            <input type="range" id="inp-guide" min="-15" max="15" step="1" value="0">
+            <div class="range-ends"><span data-i18n="drive.guideRear">hinten</span><span data-i18n="drive.guideFront">vorne</span></div>
+          </label>
+          <label class="toggle-row">
+            <span data-i18n="drive.noDeslot">Abflüge deaktivieren</span>
+            <input type="checkbox" id="inp-nodeslot">
+          </label>
+          <label class="field-row">
+            <span data-i18n="drive.activeLane">Aktive Spur</span>
+            <select id="sel-active-lane"></select>
+          </label>
+          <button type="button" id="btn-params-reset" class="tool-btn full-w" data-i18n="drive.resetDefaults">Standardwerte</button>
+        </aside>
+
+        <!-- Collapsible Camera Settings Drawer -->
+        <aside id="drawer-cam" class="drive-drawer drawer-left" hidden>
+          <div class="drawer-head">
+            <h3 data-i18n="drive.camTitle">Kamera-Einstellungen</h3>
+            <button type="button" class="drawer-close" data-close="drawer-cam">×</button>
+          </div>
+          <label class="field-row">
+            <span data-i18n="drive.camMode">Kameramodus</span>
+            <select id="sel-cam-mode"></select>
+          </label>
+          <label class="slider-row">
+            <span><span data-i18n="drive.fov">Sichtfeld (FOV)</span> <strong id="val-fov">52°</strong></span>
+            <input type="range" id="inp-fov" min="35" max="85" step="1" value="52">
+          </label>
+          <label class="slider-row">
+            <span><span data-i18n="drive.camDist">Abstand / Zoom</span> <strong id="val-cam-dist">1.0×</strong></span>
+            <input type="range" id="inp-cam-dist" min="0.5" max="2.0" step="0.05" value="1.0">
+          </label>
+          <label class="slider-row">
+            <span><span data-i18n="drive.camHeight">Höhe</span> <strong id="val-cam-height">1.0×</strong></span>
+            <input type="range" id="inp-cam-height" min="0.5" max="2.0" step="0.05" value="1.0">
+          </label>
+          <label class="slider-row">
+            <span><span data-i18n="drive.camSmooth">Dämpfung</span> <strong id="val-cam-smooth">0.14s</strong></span>
+            <input type="range" id="inp-cam-smooth" min="0.03" max="0.45" step="0.01" value="0.14">
+          </label>
+          <label class="toggle-row">
+            <span data-i18n="drive.dynFov">Tempo-FOV</span>
+            <input type="checkbox" id="inp-dyn-fov" checked>
+          </label>
+          <label class="field-row">
+            <span data-i18n="drive.floor">Untergrund</span>
+            <select id="sel-floor-mode">
+              <option value="laminate" data-i18n="drive.floor.laminate">Holzlaminat</option>
+              <option value="table" data-i18n="drive.floor.table">Renntisch (Filz)</option>
+              <option value="studio" data-i18n="drive.floor.studio">Studio (Dunkel)</option>
+            </select>
+          </label>
+        </aside>
+
+        <!-- Bottom Touch Controls (Mobile Hand-Controller Trigger + Switch) -->
+        <div class="drive-touch-bar">
+          <button type="button" id="btn-touch-lane" class="touch-lane-btn" data-i18n="drive.laneChange">WEICHE</button>
+          <div class="pc-controls-hint" data-i18n="drive.controlsHint">PC: W/↑ Gas · S/↓ Bremse · Leertaste/E Weiche · C Kamera · R Reset · V Blick zurück</div>
+          <div id="throttle-trigger" class="throttle-trigger" role="slider" aria-label="Throttle" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <div class="throttle-fill" id="throttle-fill"></div>
+            <span class="throttle-label" data-i18n="drive.throttle">GAS</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 3: Inventory & Randomizer -->
+    <section id="view-inventory" class="view view-scroll">
+      <div class="panel-container">
+        <div class="panel-header">
+          <div>
+            <h2 data-i18n="inv.title">Meine Teile &amp; Zufallsgenerator</h2>
+            <p class="panel-desc" data-i18n="inv.desc"></p>
+          </div>
+          <div class="panel-actions">
+            <button type="button" id="btn-inv-starter" class="tool-btn" data-i18n="inv.loadStarter">Starter-Set laden</button>
+            <button type="button" id="btn-inv-from-track" class="tool-btn" data-i18n="inv.loadCurrent">Aus Strecke übernehmen</button>
+            <button type="button" id="btn-inv-zero" class="tool-btn danger" data-i18n="inv.clearAll">Alle auf 0</button>
+          </div>
+        </div>
+
+        <div class="inv-layout">
+          <div class="inv-table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th data-i18n="bom.part">Teil</th>
+                  <th data-i18n="bom.article">Art.-Nr.</th>
+                  <th data-i18n="inv.owned">Vorrat</th>
+                  <th data-i18n="inv.used">Verbaut</th>
+                  <th data-i18n="inv.rest">Übrig</th>
+                </tr>
+              </thead>
+              <tbody id="inv-tbody"></tbody>
+            </table>
+            <div id="inv-total" class="inv-total"></div>
+          </div>
+
+          <div class="rand-box">
+            <h3 data-i18n="inv.optTitle">Zufalls-Einstellungen</h3>
+            <label class="field-row">
+              <span data-i18n="inv.bridges">Brücken / Kreuzungen</span>
+              <select id="rand-bridges">
+                <option value="0">0</option>
+                <option value="1">1</option>
+                <option value="2">2</option>
+              </select>
+            </label>
+            <label class="slider-row">
+              <span><span data-i18n="inv.targetPieces">Max. Teile</span> <strong id="val-rand-max">Max</strong></span>
+              <input type="range" id="rand-max" min="8" max="60" step="1" value="60">
+            </label>
+            <label class="toggle-row">
+              <span data-i18n="inv.includeDigital">Digital-Weichen / Box einbauen</span>
+              <input type="checkbox" id="rand-digital" checked>
+            </label>
+            <label class="toggle-row">
+              <span data-i18n="inv.autoBorders">Randstreifen automatisch setzen</span>
+              <input type="checkbox" id="rand-borders" checked>
+            </label>
+            <label class="toggle-row">
+              <span data-i18n="inv.respectRoom">Raum &amp; Hindernisse einhalten</span>
+              <input type="checkbox" id="rand-room" checked>
+            </label>
+
+            <button type="button" id="btn-rand-run" class="tool-btn primary full-w lg-btn" data-i18n="inv.generate">Strecke randomisieren</button>
+            <div id="rand-progress" class="rand-progress" hidden>
+              <div class="rand-progress-bar" id="rand-progress-bar"></div>
+              <span data-i18n="inv.generating">Strecke wird berechnet …</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 4: Room Designer -->
+    <section id="view-room" class="view view-scroll">
+      <div class="panel-container">
+        <div class="panel-header">
+          <div>
+            <h2 data-i18n="room.title">Raumdesigner</h2>
+            <p class="panel-desc" data-i18n="room.desc"></p>
+          </div>
+          <div class="room-dims-bar">
+            <label class="field-inline">
+              <span data-i18n="room.width">Raumbreite (m)</span>
+              <input type="number" id="inp-room-w" min="1" max="20" step="0.1" value="3.5">
+            </label>
+            <label class="field-inline">
+              <span data-i18n="room.depth">Raumtiefe (m)</span>
+              <input type="number" id="inp-room-d" min="1" max="20" step="0.1" value="2.5">
+            </label>
+          </div>
+        </div>
+
+        <div class="room-toolbar">
+          <button type="button" class="tool-btn active" data-rd-mode="obstacle" data-i18n="room.modeObstacle">Hindernis malen</button>
+          <button type="button" class="tool-btn" data-rd-mode="floor" data-i18n="room.modeFloor">Freie Fläche</button>
+          <div class="toolbar-sep"></div>
+          <button type="button" class="tool-btn active" data-rd-tool="brush" data-i18n="room.toolBrush">Pinsel</button>
+          <button type="button" class="tool-btn" data-rd-tool="rect" data-i18n="room.toolRect">Rechteck</button>
+          <label class="field-inline">
+            <span data-i18n="room.brushSize">Größe</span>
+            <select id="sel-rd-size">
+              <option value="10">10 cm</option>
+              <option value="20" selected>20 cm</option>
+              <option value="30">30 cm</option>
+              <option value="50">50 cm</option>
+            </select>
+          </label>
+          <div class="toolbar-sep"></div>
+          <button type="button" class="tool-btn" data-rd-tpl="rect" data-i18n="room.tplRect">Rechteck-Raum</button>
+          <button type="button" class="tool-btn" data-rd-tpl="l-room" data-i18n="room.tplL">L-Raum</button>
+          <button type="button" class="tool-btn" data-rd-tpl="u-table" data-i18n="room.tplU">U-Tisch</button>
+          <button type="button" class="tool-btn" data-rd-tpl="pillar" data-i18n="room.tplPillar">Mittelsäule</button>
+          <div class="toolbar-sep"></div>
+          <button type="button" id="btn-rd-undo" class="tool-btn" data-i18n="room.undo">Rückgängig</button>
+          <button type="button" id="btn-rd-clear" class="tool-btn danger" data-i18n="room.clear">Alles frei</button>
+          <span id="room-area" class="room-area-label"></span>
+        </div>
+
+        <div class="room-canvas-wrap">
+          <canvas id="room-canvas" class="room-canvas"></canvas>
+        </div>
+        <p class="room-hint" data-i18n="room.hint"></p>
+      </div>
+    </section>
+
+    <!-- VIEW 5: Bill of Materials (BOM) -->
+    <section id="view-bom" class="view view-scroll">
+      <div class="panel-container">
+        <div class="panel-header">
+          <h2 data-i18n="bom.title">Stückliste &amp; Streckenübersicht</h2>
+          <div class="panel-actions">
+            <button type="button" id="btn-bom-csv" class="tool-btn" data-i18n="bom.copyCsv">CSV kopieren</button>
+            <button type="button" id="btn-bom-print" class="tool-btn" data-i18n="bom.print">Drucken</button>
+          </div>
+        </div>
+
+        <div id="bom-kpis" class="bom-kpis"></div>
+        <div id="bom-lanes" class="bom-lanes"></div>
+
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th data-i18n="bom.part">Teil / Artikel</th>
+              <th data-i18n="bom.article">Art.-Nr.</th>
+              <th data-i18n="bom.category">Kategorie</th>
+              <th data-i18n="bom.needed">Benötigt</th>
+              <th data-i18n="bom.owned">Vorrat</th>
+              <th data-i18n="bom.diff">Differenz</th>
+            </tr>
+          </thead>
+          <tbody id="bom-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Modal Dialog (for empty inventory alert etc.) -->
+    <div id="modal-backdrop" class="modal-backdrop" hidden>
+      <div class="modal-card" role="dialog" aria-modal="true">
+        <h3 id="modal-title"></h3>
+        <p id="modal-msg"></p>
+        <div id="modal-actions" class="modal-actions"></div>
+      </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="toast" role="status" hidden></div>
+  </div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
