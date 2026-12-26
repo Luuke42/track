@@ -4,10 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#d93838">
-  <title>SlotTrack v0.2.0 — Slotcar Track Planner &amp; 3D Simulator</title>
+  <title>SlotTrack v0.3.0 — Slotcar Track Planner &amp; 3D Simulator</title>
   <link rel="icon" type="image/svg+xml" href="./favicon.svg">
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="stylesheet" href="./css/style.css">
+  <link rel="stylesheet" href="./css/style.css?v=0.3.0">
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -18,7 +18,7 @@
         <div class="brand-text">
           <div class="brand-title-row">
             <span class="brand-name">SlotTrack</span>
-            <span id="app-version" class="version-badge">v0.2.0</span>
+            <span id="app-version" class="version-badge">v0.3.0</span>
           </div>
           <span class="brand-sub" data-i18n="app.subtitle">Slotcar Streckenplaner &amp; 3D-Simulator</span>
         </div>
@@ -104,6 +104,16 @@
         <div id="drive-loading" class="drive-loading" hidden>
           <div class="spinner"></div>
           <p data-i18n="drive.loading">Lade Vulture V5.R &amp; 3D-Strecke …</p>
+        </div>
+
+        <!-- Error / Fallback Overlay (never leave a raw black screen!) -->
+        <div id="drive-error" class="drive-loading drive-error" hidden>
+          <h3 data-i18n="drive.errorTitle">3D-Ansicht konnte nicht gestartet werden</h3>
+          <p id="drive-error-msg" class="drive-error-msg"></p>
+          <div class="drive-error-actions">
+            <button type="button" id="btn-drive-fallback" class="tool-btn primary" data-i18n="drive.loadFallback">Fallback-Strecke laden</button>
+            <button type="button" id="btn-drive-err-back" class="tool-btn" data-i18n="drive.back">Planer</button>
+          </div>
         </div>
 
         <!-- Minimal Top Driving HUD (NO trick names / combo banners!) -->
@@ -387,6 +397,6 @@
     <div id="toast" class="toast" role="status" hidden></div>
   </div>
 
-  <script type="module" src="./js/app.js"></script>
+  <script type="module" src="./js/app.js?v=0.3.0"></script>
 </body>
 </html>

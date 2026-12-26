@@ -506,7 +506,36 @@ function rep(count, partId, opts = {}) {
 }
 
 // ---------- Built-in Track Presets (all verified closed!) ----------
+export const FALLBACK_PRESET_ID = 'scx-fallback-floor';
+
 export const PRESETS = [
+  {
+    id: 'scx-fallback-floor',
+    nameKey: 'preset.scxFallback',
+    systemId: 'scx-analog',
+    laneCount: 2,
+    build() {
+      // Photo-matched SCX fallback circuit (33224.jpg):
+      // gap = 2.09 mm, min centerline clearance = 210.3 mm, footprint ~3.39 x 1.59 m (fits 3.5 x 2.5 m room)
+      const bc = { borderOuter: true, guardrailOuter: true };
+      return [
+        makePiece('power'),
+        ...rep(6, 's350'),
+        makePiece('s87'),
+        ...rep(3, 'r2_45', { dir: 1, ...bc }),
+        ...rep(2, 's350'),
+        makePiece('s175'),
+        ...rep(4, 'r2_45', { dir: 1, ...bc }),
+        ...rep(3, 'r1_45', { dir: -1, ...bc }),
+        ...rep(3, 's350'),
+        ...rep(4, 'r1_45', { dir: -1, ...bc }),
+        makePiece('s175'),
+        ...rep(5, 'r2_45', { dir: 1, ...bc }),
+        ...rep(3, 's350'),
+        ...rep(3, 'r2_45', { dir: 1, ...bc }),
+      ];
+    },
+  },
   {
     id: 'scx-reference',
     nameKey: 'preset.scxRef',

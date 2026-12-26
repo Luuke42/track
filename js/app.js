@@ -1,7 +1,7 @@
-// SlotTrack v0.2.0 — Main Application Controller
+// SlotTrack v0.3.0 — Main Application Controller
 import { APP_VERSION } from './version.js';
 import { t, getLang, setLang, applyI18n, onLangChange } from './i18n.js';
-import { SYSTEMS, SYSTEM_LIST, PRESETS, getSystem, getPart, makePiece } from './catalog.js';
+import { SYSTEMS, SYSTEM_LIST, PRESETS, FALLBACK_PRESET_ID, getSystem, getPart, makePiece } from './catalog.js';
 import {
   buildTrackGeometry,
   autoApplyBorders,
@@ -40,7 +40,7 @@ const state = {
   view: 'editor',
   systemId: 'scx-analog',
   laneCount: 2,
-  presetId: 'scx-reference',
+  presetId: FALLBACK_PRESET_ID,
   pieces: [],
   selectedIdx: -1,
   paletteCat: 'straights',
@@ -120,12 +120,18 @@ function loadInitialState() {
   if (location.hash && location.hash.startsWith('#track=')) {
     const decoded = decodeTrackShare(location.hash.slice(7));
     if (decoded && SYSTEMS[decoded.systemId]) {
-      state.systemId = decoded.systemId;
-      state.laneCount = decoded.laneCount;
-      state.pieces = decoded.pieces;
-      if (decoded.roomDims) resizeRoom(state.room, decoded.roomDims.widthM, decoded.roomDims.depthM);
-      state.inventory = loadInventory(getSystem(state.systemId));
-      return;
+      const sys = getSystem(decoded.systemId);
+      const validPieces = sanitizePieces(sys, decoded.pieces);
+      if (validPieces.length > 0) {
+        state.systemId = decoded.systemId;
+        state.laneCount = decoded.laneCount || 2;
+        state.presetId = '';
+        state.pieces = validPieces;
+        if (decoded.roomDims) resizeRoom(state.room, decoded.roomDims.widthM, decoded.roomDims.depthM);
+        state.inventory = loadInventory(sys);
+        recomputeGeometry(true);
+        if (isGeomDriveable(state.geom)) return;
+      }
     }
   }
 
@@ -133,17 +139,38 @@ function loadInitialState() {
   try {
     const saved = JSON.parse(localStorage.getItem(STATE_KEY) || 'null');
     if (saved && SYSTEMS[saved.systemId] && Array.isArray(saved.pieces) && saved.pieces.length > 0) {
-      state.systemId = saved.systemId;
-      state.laneCount = saved.laneCount || 2;
-      state.presetId = saved.presetId || '';
-      state.pieces = saved.pieces;
-      state.inventory = loadInventory(getSystem(state.systemId));
-      return;
+      const sys = getSystem(saved.systemId);
+      const validPieces = sanitizePieces(sys, saved.pieces);
+      if (validPieces.length > 0) {
+        state.systemId = saved.systemId;
+        state.laneCount = saved.laneCount || 2;
+        state.presetId = saved.presetId || '';
+        state.pieces = validPieces;
+        state.inventory = loadInventory(sys);
+        recomputeGeometry(true);
+        if (isGeomDriveable(state.geom)) return;
+      }
     }
   } catch (_) { /* ignore */ }
 
-  // Priority 3: Default SCX Reference Track (matches the user's 5 SCX photos!)
-  loadPreset('scx-reference', false);
+  // Priority 3: Photo-matched SCX fallback circuit (33224.jpg)
+  loadPreset(FALLBACK_PRESET_ID, false);
+}
+
+function sanitizePieces(sys, pieces) {
+  if (!sys || !Array.isArray(pieces)) return [];
+  return pieces.filter((p) => p && typeof p.partId === 'string' && Boolean(getPart(sys, p.partId)));
+}
+
+function isGeomDriveable(geom) {
+  return Boolean(
+    geom &&
+    geom.sys &&
+    Array.isArray(geom.placedPieces) &&
+    geom.placedPieces.length > 0 &&
+    Array.isArray(geom.laneSamples?.[0]) &&
+    geom.laneSamples[0].length >= 2
+  );
 }
 
 function loadPreset(presetId, saveAndRefresh = true) {
@@ -239,35 +266,60 @@ function switchView(nextView) {
 }
 
 async function openDrive3D() {
+  const errEl = $('drive-error');
+  const errMsgEl = $('drive-error-msg');
+  if (errEl) errEl.hidden = true;
   $('drive-loading').hidden = false;
-  if (!drive3d) {
-    drive3d = new Drive3DController($('drive-canvas'), {
-      onTelemetry: updateTelemetryHUD,
-      onCameraModeChange: (mode) => {
-        state.camSettings.mode = mode;
-        $('sel-cam-mode').value = mode;
-        saveState();
-      },
-      onReset: (mode) => {
-        showToast(t(mode === 'reslotted' ? 'drive.reslotted' : 'drive.resetDone'), 1400);
-      },
-      onReady: () => {
-        $('drive-loading').hidden = true;
-      },
-    });
+
+  if (!isGeomDriveable(state.geom)) {
+    loadPreset(FALLBACK_PRESET_ID, true);
+    showToast(t('drive.fallbackLoaded'));
   }
-  const touchLaneBtn = $('btn-touch-lane');
-  if (touchLaneBtn) touchLaneBtn.hidden = !state.geom?.sys?.isDigital;
-  drive3d.setCarParams(state.carParams);
-  drive3d.setCamSettings(state.camSettings);
-  syncDriveDrawers();
+
   try {
-    await drive3d.load(state.geom, state.room);
+    if (!drive3d) {
+      drive3d = new Drive3DController($('drive-canvas'), {
+        onTelemetry: updateTelemetryHUD,
+        onCameraModeChange: (mode) => {
+          state.camSettings.mode = mode;
+          $('sel-cam-mode').value = mode;
+          saveState();
+        },
+        onReset: (mode) => {
+          showToast(t(mode === 'reslotted' ? 'drive.reslotted' : 'drive.resetDone'), 1400);
+        },
+        onReady: () => {
+          $('drive-loading').hidden = true;
+        },
+      });
+    }
+    const touchLaneBtn = $('btn-touch-lane');
+    if (touchLaneBtn) touchLaneBtn.hidden = !state.geom?.sys?.isDigital;
+    drive3d.setCarParams(state.carParams);
+    drive3d.setCamSettings(state.camSettings);
+    syncDriveDrawers();
+
+    try {
+      await drive3d.load(state.geom, state.room);
+    } catch (loadErr) {
+      if (state.presetId !== FALLBACK_PRESET_ID) {
+        console.warn('3D track load failed, retrying with fallback circuit:', loadErr);
+        loadPreset(FALLBACK_PRESET_ID, true);
+        if (touchLaneBtn) touchLaneBtn.hidden = !state.geom?.sys?.isDigital;
+        await drive3d.load(state.geom, state.room);
+        showToast(t('drive.fallbackLoaded'));
+      } else {
+        throw loadErr;
+      }
+    }
     drive3d.start();
   } catch (err) {
     console.error(err);
     $('drive-loading').hidden = true;
-    showToast(String(err.message || err));
+    const msg = String(err?.message || err);
+    if (errMsgEl) errMsgEl.textContent = msg;
+    if (errEl) errEl.hidden = false;
+    showToast(msg);
   }
 }
 
@@ -917,6 +969,11 @@ function initUI() {
 
   // 3D Driving HUD buttons & drawers
   $('btn-drive-back').addEventListener('click', () => switchView('editor'));
+  $('btn-drive-err-back')?.addEventListener('click', () => switchView('editor'));
+  $('btn-drive-fallback')?.addEventListener('click', () => {
+    loadPreset(FALLBACK_PRESET_ID, true);
+    openDrive3D();
+  });
   $('btn-cam-toggle').addEventListener('click', () => {
     const d = $('drawer-cam');
     d.hidden = !d.hidden;

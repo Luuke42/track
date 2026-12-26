@@ -1,4 +1,4 @@
-// Bilingual German / English dictionary for SlotTrack v0.2.0
+// Bilingual German / English dictionary for SlotTrack v0.3.0
 const STORAGE_KEY = 'slottrack.lang';
 
 export const TRANSLATIONS = {
@@ -22,6 +22,7 @@ export const TRANSLATIONS = {
     'lanes.label': 'Spuren',
     'lanes.n': '{n}-spurig',
     'preset.label': 'Vorlage',
+    'preset.scxFallback': 'SCX Fallback-Rundkurs (Foto 33224)',
     'preset.scxRef': 'SCX Referenzstrecke (Fotos)',
     'preset.scxAdvance': 'SCX Advance Digital GP',
     'preset.carreraD132_4': 'Carrera Digital 132 (4-spurig)',
@@ -266,6 +267,9 @@ export const TRANSLATIONS = {
     'drive.floor.studio': 'Studio (Dunkel)',
     'drive.controlsHint': 'PC: W/↑ Gas · S/↓ Bremse · Leertaste/E Weiche · C Kamera · R Reset (Shift+R Start) · V Blick zurück',
     'drive.loading': 'Lade Vulture V5.R & 3D-Strecke …',
+    'drive.fallbackLoaded': 'Fallback-Strecke (Foto 33224) geladen.',
+    'drive.errorTitle': '3D-Ansicht konnte nicht gestartet werden',
+    'drive.loadFallback': 'Fallback-Strecke laden',
     'drive.physicsModel': 'Leitkiel im Slot · Starre Hinterachse (RWD) · Freilaufende Vorderräder (wenig Grip)',
   },
 
@@ -288,6 +292,7 @@ export const TRANSLATIONS = {
     'lanes.label': 'Lanes',
     'lanes.n': '{n}-Lane',
     'preset.label': 'Preset',
+    'preset.scxFallback': 'SCX Fallback Circuit (Photo 33224)',
     'preset.scxRef': 'SCX Reference Track (Photos)',
     'preset.scxAdvance': 'SCX Advance Digital GP',
     'preset.carreraD132_4': 'Carrera Digital 132 (4-Lane)',
@@ -524,6 +529,9 @@ export const TRANSLATIONS = {
     'drive.floor.studio': 'Dark Studio',
     'drive.controlsHint': 'PC: W/↑ Throttle · S/↓ Brake · Space/E Switch · C Camera · R Reset (Shift+R Start) · V Reset Look',
     'drive.loading': 'Loading Vulture V5.R & 3D Track …',
+    'drive.fallbackLoaded': 'Fallback circuit (Photo 33224) loaded.',
+    'drive.errorTitle': '3D view could not be started',
+    'drive.loadFallback': 'Load fallback track',
     'drive.physicsModel': 'Guide blade in slot · Solid rear axle (RWD) · Free front wheels (low grip)',
   }
 };

@@ -1,8 +1,9 @@
 // Vulture V5.R 3D Model Loader + Authentic Slotcar Undercarriage (Guide Blade, Solid Rear Axle, Free Front Wheels)
 // Model source: Speed Dreams (data/cars/models/v5r_dl) via luuke42/omegasim, Free Art License 1.3.
+// Includes procedural multi-layer beveled GT fallback car if external assets cannot be fetched.
 import * as THREE from '../lib/three.module.min.js';
 
-const BASE_PATH = './assets/cars/v5r/';
+const BASE_PATH = new URL('../assets/cars/v5r/', import.meta.url).href;
 
 let cachedAssets = null;
 
@@ -94,8 +95,256 @@ function loadTex(loader, file, maxAniso, isColor = true) {
  *   setBraking(isBraking)
  * }
  */
+function buildFallbackGTCar(scaleDenom = 32) {
+  const s = 1 / scaleDenom;
+  const root = new THREE.Group();
+  root.name = 'FallbackGT_Slotcar';
+
+  const scaledCar = new THREE.Group();
+  scaledCar.scale.set(s, s, s);
+  root.add(scaledCar);
+
+  const lengthM = 4.643;
+  const widthM = 1.999;
+  const frontZ = 1.225;
+  const rearZ = -1.416;
+  const wheelRF = 0.3278;
+  const wheelRR = 0.3433;
+  const trackF = 1.6;
+  const trackR = 1.56;
+  const baseGuideZ = frontZ + 0.42;
+
+  const paintMat = new THREE.MeshPhysicalMaterial({
+    color: 0x162b5c, roughness: 0.24, metalness: 0.28, clearcoat: 0.95, clearcoatRoughness: 0.08,
+  });
+  const stripeMat = new THREE.MeshPhysicalMaterial({
+    color: 0xf1f5f9, roughness: 0.28, metalness: 0.1, clearcoat: 0.9,
+  });
+  const accentMat = new THREE.MeshPhysicalMaterial({
+    color: 0xd93838, roughness: 0.26, metalness: 0.15, clearcoat: 0.9,
+  });
+  const carbonMat = new THREE.MeshPhysicalMaterial({
+    color: 0x191d24, roughness: 0.32, metalness: 0.25, clearcoat: 0.7,
+  });
+  const glassMat = new THREE.MeshPhysicalMaterial({
+    color: 0x0f172a, roughness: 0.08, metalness: 0.15, clearcoat: 1.0, transparent: true, opacity: 0.84,
+  });
+  const tireMat = new THREE.MeshStandardMaterial({ color: 0x1b1e23, roughness: 0.88, metalness: 0.04 });
+  const rimMat = new THREE.MeshStandardMaterial({ color: 0xc8d0da, roughness: 0.24, metalness: 0.88 });
+  const steelMat = new THREE.MeshStandardMaterial({ color: 0xd0d6dc, metalness: 0.92, roughness: 0.22 });
+  const absDarkMat = new THREE.MeshStandardMaterial({ color: 0x181b20, roughness: 0.72, metalness: 0.1 });
+  const brassMat = new THREE.MeshStandardMaterial({ color: 0xd9a441, metalness: 0.88, roughness: 0.32 });
+  const magnetMat = new THREE.MeshStandardMaterial({ color: 0x7b8794, metalness: 0.95, roughness: 0.18, emissive: 0x102840, emissiveIntensity: 0.25 });
+  const brakeLightMat = new THREE.MeshStandardMaterial({
+    color: 0xdc2626, emissive: new THREE.Color(0xff1a12), emissiveIntensity: 0.65, roughness: 0.22,
+  });
+  const headlightMat = new THREE.MeshStandardMaterial({
+    color: 0xfff8eb, emissive: new THREE.Color(0xfff4d6), emissiveIntensity: 1.4, roughness: 0.18,
+  });
+
+  // Sculpted beveled GT side silhouette extruded across body width
+  const bodyGroup = new THREE.Group();
+  bodyGroup.name = 'BodyGroup';
+  const prof = new THREE.Shape();
+  prof.moveTo(-2.18, 0.22);
+  prof.lineTo(2.12, 0.18);
+  prof.quadraticCurveTo(2.30, 0.26, 2.26, 0.44);
+  prof.quadraticCurveTo(2.05, 0.68, 1.35, 0.74);
+  prof.lineTo(0.82, 0.80);
+  prof.quadraticCurveTo(0.32, 1.18, -0.35, 1.18);
+  prof.quadraticCurveTo(-1.05, 1.12, -1.62, 0.86);
+  prof.lineTo(-2.16, 0.84);
+  prof.quadraticCurveTo(-2.28, 0.64, -2.24, 0.28);
+  prof.closePath();
+  const bodyGeo = new THREE.ExtrudeGeometry(prof, {
+    depth: 1.66, bevelEnabled: true, bevelThickness: 0.14, bevelSize: 0.08, bevelSegments: 5, curveSegments: 16,
+  });
+  bodyGeo.rotateY(-Math.PI * 0.5);
+  bodyGeo.translate(0.83, 0, 0);
+  const bodyMesh = new THREE.Mesh(bodyGeo, paintMat);
+  bodyMesh.castShadow = true;
+  bodyMesh.receiveShadow = true;
+  bodyGroup.add(bodyMesh);
+
+  // Center white + red racing stripes hugging hood, roof & rear deck
+  const roofStripe = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.025, 1.56), stripeMat);
+  roofStripe.position.set(0, 1.26, -0.18);
+  const roofTrim = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.029, 1.58), accentMat);
+  roofTrim.position.set(0, 1.262, -0.18);
+  const hoodStripe = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.025, 1.05), stripeMat);
+  hoodStripe.position.set(0, 0.81, 1.48);
+  hoodStripe.rotation.x = 0.14;
+  const deckStripe = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.025, 0.88), stripeMat);
+  deckStripe.position.set(0, 0.97, -1.78);
+  deckStripe.rotation.x = -0.1;
+  bodyGroup.add(roofStripe, roofTrim, hoodStripe, deckStripe);
+
+  // Tinted cockpit canopy + carbon splitter + diffuser + twin-pylon GT rear wing
+  const canopy = new THREE.Mesh(new THREE.SphereGeometry(0.76, 24, 16), glassMat);
+  canopy.scale.set(0.95, 0.44, 1.5);
+  canopy.position.set(0, 0.95, -0.14);
+  bodyGroup.add(canopy);
+
+  const splitter = new THREE.Mesh(new THREE.BoxGeometry(1.94, 0.06, 0.48), carbonMat);
+  splitter.position.set(0, 0.13, 2.08);
+  const diffuser = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.16, 0.36), carbonMat);
+  diffuser.position.set(0, 0.22, -2.2);
+  bodyGroup.add(splitter, diffuser);
+  for (const fx of [-0.55, -0.18, 0.18, 0.55]) {
+    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.18, 0.36), carbonMat);
+    fin.position.set(fx, 0.18, -2.22);
+    bodyGroup.add(fin);
+  }
+  const wingBlade = new THREE.Mesh(new THREE.BoxGeometry(1.88, 0.055, 0.38), carbonMat);
+  wingBlade.position.set(0, 1.16, -2.12);
+  wingBlade.rotation.x = 0.12;
+  wingBlade.castShadow = true;
+  bodyGroup.add(wingBlade);
+  for (const sx of [-0.62, 0.62]) {
+    const pylon = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.36, 0.22), carbonMat);
+    pylon.position.set(sx, 0.98, -2.08);
+    bodyGroup.add(pylon);
+  }
+  for (const sx of [-0.94, 0.94]) {
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.24, 0.46), accentMat);
+    plate.position.set(sx, 1.14, -2.12);
+    bodyGroup.add(plate);
+  }
+  // Twin round headlights & taillights flush outside rear bevel
+  for (const sx of [-0.68, 0.68]) {
+    const hl = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.06, 24), headlightMat);
+    hl.rotation.x = Math.PI * 0.5;
+    hl.position.set(sx, 0.52, 2.34);
+    bodyGroup.add(hl);
+  }
+  for (const sx of [-0.64, -0.36, 0.36, 0.64]) {
+    const tl = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.095, 0.06, 24), brakeLightMat);
+    tl.rotation.x = Math.PI * 0.5;
+    tl.position.set(sx, 0.62, -2.35);
+    bodyGroup.add(tl);
+  }
+  scaledCar.add(bodyGroup);
+
+  // 24-segment detailed wheels & rims
+  const makeWheel = (radius, width) => {
+    const wg = new THREE.Group();
+    const tire = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, width, 24), tireMat);
+    tire.rotation.z = Math.PI * 0.5;
+    tire.castShadow = true;
+    tire.receiveShadow = true;
+    const rim = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.66, radius * 0.66, width + 0.015, 24), rimMat);
+    rim.rotation.z = Math.PI * 0.5;
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.22, radius * 0.22, width + 0.035, 16), accentMat);
+    hub.rotation.z = Math.PI * 0.5;
+    wg.add(tire, rim, hub);
+    return wg;
+  };
+
+  const frontLeftWheel = makeWheel(wheelRF, 0.3);
+  frontLeftWheel.position.set(trackF * 0.5, wheelRF, frontZ);
+  const frontRightWheel = makeWheel(wheelRF, 0.3);
+  frontRightWheel.position.set(-trackF * 0.5, wheelRF, frontZ);
+  scaledCar.add(frontLeftWheel, frontRightWheel);
+
+  const rearAxleGroup = new THREE.Group();
+  rearAxleGroup.name = 'SolidRearAxle';
+  rearAxleGroup.position.set(0, wheelRR, rearZ);
+  const rearLeftWheel = makeWheel(wheelRR, 0.34);
+  rearLeftWheel.position.set(trackR * 0.5, 0, 0);
+  const rearRightWheel = makeWheel(wheelRR, 0.34);
+  rearRightWheel.position.set(-trackR * 0.5, 0, 0);
+  const rearShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, trackR + 0.05, 24), steelMat);
+  rearShaft.rotation.z = Math.PI * 0.5;
+  const crownGear = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.08, 24), new THREE.MeshStandardMaterial({ color: 0xe6e0d4, roughness: 0.55 }));
+  crownGear.rotation.z = Math.PI * 0.5;
+  crownGear.position.x = 0.2;
+  rearAxleGroup.add(rearLeftWheel, rearRightWheel, rearShaft, crownGear);
+  scaledCar.add(rearAxleGroup);
+
+  const chassisGroup = new THREE.Group();
+  chassisGroup.name = 'SlotcarChassis';
+  const chassisPan = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.07, 3.65), absDarkMat);
+  chassisPan.position.set(0, 0.1, -0.05);
+  const magnetPlate = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.045, 0.28), magnetMat);
+  magnetPlate.position.set(0, 0.055, rearZ + 0.72);
+  chassisGroup.add(chassisPan, magnetPlate);
+
+  const guidePivot = new THREE.Group();
+  guidePivot.name = 'GuideBladePivot';
+  guidePivot.position.set(0, 0.05, baseGuideZ);
+  const guidePost = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.14, 24), absDarkMat);
+  guidePost.position.y = 0.02;
+  const guideBlade = new THREE.Mesh(new THREE.BoxGeometry(0.058, 0.17, 0.46), absDarkMat);
+  guideBlade.position.set(0, -0.095, -0.03);
+  const braidGeo = new THREE.BoxGeometry(0.095, 0.014, 0.38);
+  const braidL = new THREE.Mesh(braidGeo, brassMat);
+  braidL.position.set(0.085, -0.032, -0.06);
+  const braidR = new THREE.Mesh(braidGeo, brassMat);
+  braidR.position.set(-0.085, -0.032, -0.06);
+  guidePivot.add(guidePost, guideBlade, braidL, braidR);
+  chassisGroup.add(guidePivot);
+  scaledCar.add(chassisGroup);
+
+  const shadowMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(widthM * 1.16, lengthM * 1.06),
+    new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.36, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })
+  );
+  shadowMesh.rotation.x = -Math.PI * 0.5;
+  shadowMesh.position.y = 0.008;
+  scaledCar.add(shadowMesh);
+
+  return {
+    root,
+    bodyGroup,
+    chassisGroup,
+    guidePivot,
+    magnetPlate,
+    frontLeftWheel,
+    frontRightWheel,
+    rearAxleGroup,
+    rearLeftWheel,
+    rearRightWheel,
+    brakeLightMat,
+    headlightMat,
+    isProceduralFallback: true,
+    stats: {
+      scale: s,
+      scaleDenom,
+      bodyVertCount: 0,
+      wheelbaseM: (frontZ - rearZ) * s,
+      lengthM: lengthM * s,
+      widthM: widthM * s,
+      heightM: 1.25 * s,
+      frontAxleZM: frontZ * s,
+      rearAxleZM: rearZ * s,
+      baseGuideZM: baseGuideZ * s,
+      wheelRadiusFM: wheelRF * s,
+      wheelRadiusRM: wheelRR * s,
+      hoodOffsetM: { forward: 0.8 * s, height: 0.92 * s },
+    },
+    setGuideOffset(offsetMm) {
+      guidePivot.position.z = baseGuideZ + (offsetMm * 0.001) / s;
+    },
+    setMagnetVisual(pct) {
+      const k = Math.max(0.2, Math.min(1.4, 0.25 + (pct / 100) * 1.05));
+      magnetPlate.scale.set(k, 1, k);
+      magnetMat.emissiveIntensity = (pct / 100) * 0.7;
+    },
+    setBraking(isBraking) {
+      brakeLightMat.emissiveIntensity = isBraking ? 3.2 : 0.65;
+    },
+  };
+}
+
 export async function createV5RSlotcar(renderer, scaleDenom = 32) {
-  const { meta, verts, indices } = await fetchV5RAssets();
+  let assets;
+  try {
+    assets = await fetchV5RAssets();
+  } catch (err) {
+    console.warn('Vulture V5.R assets unavailable, using procedural GT fallback slotcar:', err);
+    return buildFallbackGTCar(scaleDenom);
+  }
+  const { meta, verts, indices } = assets;
   const d = meta.physik;
   const s = 1 / scaleDenom; // 1/32 for SCX/Carrera/Scalextric/Ninco; 1/43 for Carrera GO!!!
 

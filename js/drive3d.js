@@ -1,4 +1,4 @@
-// Full Three.js 3D Slotcar Driving Viewport for SlotTrack v0.2.0
+// Full Three.js 3D Slotcar Driving Viewport for SlotTrack v0.3.0
 // Features:
 // - Real Vulture V5.R mesh with swiveling guide blade, solid rear axle, free front wheels
 // - 7 Camera modes (chase, close, hood, driver, overhead, tv, orbit) + full camera settings
@@ -102,16 +102,30 @@ export class Drive3DController {
     // External override for screenshot inspection close-up camera
     this.manualPose = null;
 
+    this._resizeObserver = null;
+    this._tickErrorLogged = false;
+    this._wasRunningBeforeLoss = false;
+
     this._initRenderer();
     this._bindEvents();
   }
 
   _initRenderer() {
-    const renderer = new THREE.WebGLRenderer({
-      canvas: this.canvas,
-      antialias: true,
-      powerPreference: 'high-performance',
-    });
+    let renderer;
+    try {
+      renderer = new THREE.WebGLRenderer({
+        canvas: this.canvas,
+        antialias: true,
+        powerPreference: 'high-performance',
+      });
+    } catch (err) {
+      console.warn('High-perf WebGL init failed, retrying safe mode:', err);
+      renderer = new THREE.WebGLRenderer({
+        canvas: this.canvas,
+        antialias: false,
+        powerPreference: 'default',
+      });
+    }
     renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -123,8 +137,13 @@ export class Drive3DController {
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x181c24);
     scene.fog = new THREE.Fog(0x181c24, 6.0, 20.0);
-    this.envTex = createStudioEnvironment(renderer);
-    scene.environment = this.envTex;
+    try {
+      this.envTex = createStudioEnvironment(renderer);
+      scene.environment = this.envTex;
+    } catch (envErr) {
+      console.warn('PMREM studio env unavailable, using 3-light rig only:', envErr);
+      this.envTex = null;
+    }
     this.scene = scene;
 
     // Indoor room lighting rig (warm key sunlight + soft skylight hemisphere + subtle rim)
@@ -134,7 +153,9 @@ export class Drive3DController {
     const key = new THREE.DirectionalLight(0xfff5e4, 2.35);
     key.position.set(2.4, 4.2, 2.0);
     key.castShadow = true;
-    key.shadow.mapSize.set(2048, 2048);
+    const isMobile = (window.innerWidth || 1280) <= 960;
+    const shSize = Math.min(isMobile ? 1024 : 2048, renderer.capabilities.maxTextureSize || 1024);
+    key.shadow.mapSize.set(shSize, shSize);
     key.shadow.camera.near = 0.5;
     key.shadow.camera.far = 14;
     const d = 3.2;
@@ -201,6 +222,26 @@ export class Drive3DController {
       }
     });
     window.addEventListener('pointerup', () => { this.orbitDragging = false; this.orbitLast = null; });
+    this._onContextLost = (e) => {
+      e.preventDefault();
+      this._wasRunningBeforeLoss = this.running;
+      this.stop();
+    };
+    this._onContextRestored = () => {
+      if (this._wasRunningBeforeLoss && this.physics && this.car) {
+        this._wasRunningBeforeLoss = false;
+        this.resize();
+        this._syncCarMesh();
+        this._updateCamera(0.016);
+        this.start();
+      }
+    };
+    c.addEventListener('webglcontextlost', this._onContextLost);
+    c.addEventListener('webglcontextrestored', this._onContextRestored);
+    if (typeof ResizeObserver !== 'undefined' && c.parentElement) {
+      this._resizeObserver = new ResizeObserver(() => this.resize());
+      this._resizeObserver.observe(c.parentElement);
+    }
     c.addEventListener('wheel', (e) => {
       if (!this.running) return;
       if (this.camSettings.mode === 'orbit') {
@@ -211,6 +252,16 @@ export class Drive3DController {
   }
 
   async load(geom, room) {
+    if (
+      !geom ||
+      !geom.sys ||
+      !Array.isArray(geom.placedPieces) ||
+      geom.placedPieces.length === 0 ||
+      !Array.isArray(geom.laneSamples?.[0]) ||
+      geom.laneSamples[0].length < 2
+    ) {
+      throw new Error('Track geometry is empty or invalid');
+    }
     this.geom = geom;
     this.room = room;
 
@@ -270,8 +321,11 @@ export class Drive3DController {
     this.physics.setParams(this.carParams);
     this.camInitialized = false;
     this.manualPose = null;
+    this._tickErrorLogged = false;
+    this.resize();
     this._syncCarMesh();
     this._updateCamera(0.016);
+    this.renderer.render(this.scene, this.camera);
     if (this.cb.onReady) this.cb.onReady({ carStats: this.car.stats });
   }
 
@@ -280,11 +334,19 @@ export class Drive3DController {
     this.running = true;
     this.lastFrameTime = performance.now();
     this.resize();
+    requestAnimationFrame(() => { if (this.running) this.resize(); });
     const loop = (now) => {
       if (!this.running) return;
       const dt = Math.min(0.05, (now - this.lastFrameTime) * 0.001);
       this.lastFrameTime = now;
-      this._tick(dt);
+      try {
+        this._tick(dt);
+      } catch (tickErr) {
+        if (!this._tickErrorLogged) {
+          this._tickErrorLogged = true;
+          console.error('3D drive tick error:', tickErr);
+        }
+      }
       this.rafId = requestAnimationFrame(loop);
     };
     this.rafId = requestAnimationFrame(loop);
@@ -593,6 +655,9 @@ export class Drive3DController {
     this.stop();
     window.removeEventListener('keydown', this._onKeyDown);
     window.removeEventListener('keyup', this._onKeyUp);
+    if (this._onContextLost) this.canvas.removeEventListener('webglcontextlost', this._onContextLost);
+    if (this._onContextRestored) this.canvas.removeEventListener('webglcontextrestored', this._onContextRestored);
+    if (this._resizeObserver) { this._resizeObserver.disconnect(); this._resizeObserver = null; }
     this.audio.dispose();
     if (this.trackWorld) this.trackWorld.dispose();
     if (this.envTex) this.envTex.dispose();

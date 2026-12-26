@@ -525,7 +525,7 @@ export function sampleLaneAt(geom, laneIdx, sMm) {
   const arr = geom.laneSamples[Math.max(0, Math.min(geom.laneCount - 1, laneIdx))];
   const len = geom.laneLengthsMm[Math.max(0, Math.min(geom.laneCount - 1, laneIdx))] || 1;
   if (!arr || arr.length === 0) {
-    return { x: 0, y: 0, z: 0, tx: 1, ty: 0, rnx: 0, rny: 1, headingDeg: 0, curvature: 0, bankRad: 0, gradeRad: 0, dist: 0, pieceIdx: 0, halfWidthMm: geom.halfWidthMm, widthLeftMm: geom.halfWidthMm, widthRightMm: geom.halfWidthMm, borderLeft: false, borderRight: false, railLeft: false, railRight: false };
+    return { x: 0, y: 0, z: 0, offsetMm: 0, tx: 1, ty: 0, rnx: 0, rny: 1, headingDeg: 0, curvature: 0, bankRad: 0, gradeRad: 0, dist: 0, pieceIdx: 0, halfWidthMm: geom.halfWidthMm, widthLeftMm: geom.halfWidthMm, widthRightMm: geom.halfWidthMm, borderLeft: false, borderRight: false, railLeft: false, railRight: false };
   }
   let s = geom.closed ? ((sMm % len) + len) % len : Math.max(0, Math.min(len, sMm));
   // Binary search
