@@ -1,4 +1,4 @@
-// SlotTrack v0.1.0 — Main Application Controller
+// SlotTrack v0.2.0 — Main Application Controller
 import { APP_VERSION } from './version.js';
 import { t, getLang, setLang, applyI18n, onLangChange } from './i18n.js';
 import { SYSTEMS, SYSTEM_LIST, PRESETS, getSystem, getPart, makePiece } from './catalog.js';
@@ -248,11 +248,16 @@ async function openDrive3D() {
         $('sel-cam-mode').value = mode;
         saveState();
       },
+      onReset: (mode) => {
+        showToast(t(mode === 'reslotted' ? 'drive.reslotted' : 'drive.resetDone'), 1400);
+      },
       onReady: () => {
         $('drive-loading').hidden = true;
       },
     });
   }
+  const touchLaneBtn = $('btn-touch-lane');
+  if (touchLaneBtn) touchLaneBtn.hidden = !state.geom?.sys?.isDigital;
   drive3d.setCarParams(state.carParams);
   drive3d.setCamSettings(state.camSettings);
   syncDriveDrawers();
@@ -931,7 +936,11 @@ function initUI() {
     drive3d.setMuted(nextMuted);
     e.currentTarget.classList.toggle('active', !nextMuted);
   });
-  $('btn-car-reset').addEventListener('click', () => { if (drive3d) drive3d.resetCar(); });
+  $('btn-car-reset').addEventListener('click', (e) => {
+    if (!drive3d) return;
+    if (e.shiftKey) drive3d.resetCar();
+    else drive3d.smartResetCar();
+  });
 
   // Car parameter sliders
   const bindCar = (id, key, valId, fmt) => {
@@ -1018,6 +1027,34 @@ function initUI() {
   };
   trig.addEventListener('pointerup', endTrig);
   trig.addEventListener('pointercancel', endTrig);
+
+  // Prominent in-drive Reset button (works via touch, mouse & keyboard, even while throttling!)
+  const resetTouchBtn = $('btn-touch-reset');
+  if (resetTouchBtn) {
+    const triggerReset = (shiftKey) => {
+      if (!drive3d) return;
+      if (shiftKey) drive3d.resetCar();
+      else drive3d.smartResetCar();
+    };
+    resetTouchBtn.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      e.preventDefault();
+      resetTouchBtn.classList.add('active');
+      triggerReset(e.shiftKey);
+    });
+    const endReset = () => resetTouchBtn.classList.remove('active');
+    resetTouchBtn.addEventListener('pointerup', endReset);
+    resetTouchBtn.addEventListener('pointercancel', endReset);
+    resetTouchBtn.addEventListener('pointerleave', endReset);
+    resetTouchBtn.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        if (e.repeat) return;
+        e.stopPropagation();
+        e.preventDefault();
+        triggerReset(e.shiftKey);
+      }
+    });
+  }
 
   // Mobile Lane Change button
   const laneBtn = $('btn-touch-lane');

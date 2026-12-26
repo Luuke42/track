@@ -1,4 +1,4 @@
-// Full Three.js 3D Slotcar Driving Viewport for SlotTrack v0.1.0
+// Full Three.js 3D Slotcar Driving Viewport for SlotTrack v0.2.0
 // Features:
 // - Real Vulture V5.R mesh with swiveling guide blade, solid rear axle, free front wheels
 // - 7 Camera modes (chase, close, hood, driver, overhead, tv, orbit) + full camera settings
@@ -97,6 +97,7 @@ export class Drive3DController {
     this.padBrake = 0;
     this.padLane = false;
     this.lastPadCam = false;
+    this.lastPadReset = false;
 
     // External override for screenshot inspection close-up camera
     this.manualPose = null;
@@ -157,13 +158,17 @@ export class Drive3DController {
   _bindEvents() {
     this._onKeyDown = (e) => {
       if (!this.running) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
       const k = e.key.toLowerCase();
       if (k === 'w' || e.key === 'ArrowUp') { this.keys.throttle = true; e.preventDefault(); }
       else if (k === 's' || e.key === 'ArrowDown') { this.keys.brake = true; e.preventDefault(); }
       else if (k === ' ' || k === 'e') { this.keys.lane = true; e.preventDefault(); }
       else if (k === 'c' && !e.repeat) { this.cycleCamera(); }
-      else if (k === 'r' && !e.repeat) { this.resetCar(); }
+      else if (k === 'r' && !e.repeat) {
+        if (e.shiftKey) this.resetCar();
+        else this.smartResetCar();
+      }
       else if (k === 'v' && !e.repeat) { this.resetOrbit(); }
     };
     this._onKeyUp = (e) => {
@@ -350,11 +355,27 @@ export class Drive3DController {
     }
   }
 
-  resetCar() {
-    if (this.physics) {
+  smartResetCar() {
+    if (!this.physics) return null;
+    let mode;
+    if (this.physics.state === 'deslotted') {
+      this.physics.reslotInPlace();
+      mode = 'reslotted';
+    } else {
       this.physics.reset();
-      this.camInitialized = false;
+      mode = 'reset';
     }
+    this.camInitialized = false;
+    if (this.cb.onReset) this.cb.onReset(mode);
+    return mode;
+  }
+
+  resetCar() {
+    if (!this.physics) return null;
+    this.physics.reset();
+    this.camInitialized = false;
+    if (this.cb.onReset) this.cb.onReset('reset');
+    return 'reset';
   }
 
   setTouchThrottle(val) {
@@ -375,6 +396,7 @@ export class Drive3DController {
     const gp = pads && Array.from(pads).find(Boolean);
     if (!gp) {
       this.padThrottle = 0; this.padBrake = 0; this.padLane = false;
+      this.lastPadCam = false; this.lastPadReset = false;
       return;
     }
     this.padThrottle = gp.buttons[7]?.value || 0;
@@ -383,6 +405,9 @@ export class Drive3DController {
     const camBtn = Boolean(gp.buttons[3]?.pressed);
     if (camBtn && !this.lastPadCam) this.cycleCamera();
     this.lastPadCam = camBtn;
+    const resetBtn = Boolean(gp.buttons[1]?.pressed || gp.buttons[8]?.pressed);
+    if (resetBtn && !this.lastPadReset) this.smartResetCar();
+    this.lastPadReset = resetBtn;
     if (Math.abs(gp.axes[2] || 0) > 0.18 && this.camSettings.mode === 'orbit') {
       this.orbitYaw -= gp.axes[2] * 0.04;
     }
@@ -417,19 +442,38 @@ export class Drive3DController {
 
     // Build orthonormal basis for Vulture V5.R local frame (+Z forward, +Y up, +X left):
     // In XZ plane: forward = (cos h, 0, sin h), left = (sin h, 0, -cos h)
-    const ch = Math.cos(p.headingRad);
-    const sh = Math.sin(p.headingRad);
-    const fwd = new THREE.Vector3(ch, 0, sh);
-    const left = new THREE.Vector3(sh, 0, -ch);
     const up = new THREE.Vector3(0, 1, 0);
-
-    const rotM = new THREE.Matrix4().makeBasis(left, up, fwd);
-    const qBase = new THREE.Quaternion().setFromRotationMatrix(rotM);
-    // Apply track bank & grade + dynamic roll/pitch
-    const qTilt = new THREE.Quaternion().setFromEuler(
-      new THREE.Euler(p.pitchRad - p.gradeRad, 0, p.rollRad - p.bankRad, 'XYZ')
+    const qDyn = new THREE.Quaternion().setFromEuler(
+      new THREE.Euler(p.pitchRad, 0, p.rollRad, 'XYZ')
     );
-    car.root.quaternion.copy(qBase).multiply(qTilt);
+    if (p.state === 'slotted') {
+      // Apply track grade & bank in the SLOT frame first, then yaw around deck normal by -psi
+      // so the guide pin stays locked inside the slot on banked/graded drifts!
+      const hSlot = p.headingRad - p.psi;
+      const chs = Math.cos(hSlot);
+      const shs = Math.sin(hSlot);
+      const slotM = new THREE.Matrix4().makeBasis(
+        new THREE.Vector3(shs, 0, -chs),
+        up,
+        new THREE.Vector3(chs, 0, shs)
+      );
+      const qSlot = new THREE.Quaternion().setFromRotationMatrix(slotM);
+      const qTrackTilt = new THREE.Quaternion().setFromEuler(
+        new THREE.Euler(-p.gradeRad, 0, p.bankRad, 'XYZ')
+      );
+      const qYaw = new THREE.Quaternion().setFromAxisAngle(up, -p.psi);
+      car.root.quaternion.copy(qSlot).multiply(qTrackTilt).multiply(qYaw).multiply(qDyn);
+    } else {
+      const ch = Math.cos(p.headingRad);
+      const sh = Math.sin(p.headingRad);
+      const rotM = new THREE.Matrix4().makeBasis(
+        new THREE.Vector3(sh, 0, -ch),
+        up,
+        new THREE.Vector3(ch, 0, sh)
+      );
+      const qBase = new THREE.Quaternion().setFromRotationMatrix(rotM);
+      car.root.quaternion.copy(qBase).multiply(qDyn);
+    }
 
     // Swivel the 3D guide blade opposite to car drift angle ψ so it ALWAYS aligns inside the slot!
     car.guidePivot.rotation.y = p.psi;

@@ -1,4 +1,4 @@
-// Bilingual German / English dictionary for SlotTrack v0.1.0
+// Bilingual German / English dictionary for SlotTrack v0.2.0
 const STORAGE_KEY = 'slottrack.lang';
 
 export const TRANSLATIONS = {
@@ -222,6 +222,9 @@ export const TRANSLATIONS = {
     'drive.cam': 'Kamera',
     'drive.setup': 'Setup',
     'drive.reset': 'Reset',
+    'drive.resetBtn': '↺ Reset',
+    'drive.reslotted': 'Wieder im Slot!',
+    'drive.resetDone': 'Zurück auf Start/Ziel.',
     'drive.audio': 'Ton',
     'drive.throttle': 'GAS',
     'drive.laneChange': 'WEICHE',
@@ -261,7 +264,7 @@ export const TRANSLATIONS = {
     'drive.floor.laminate': 'Holzlaminat',
     'drive.floor.table': 'Renntisch (Filz)',
     'drive.floor.studio': 'Studio (Dunkel)',
-    'drive.controlsHint': 'PC: W/↑ Gas · S/↓ Bremse · Leertaste/E Weiche · C Kamera · R Reset · V Blick zurück',
+    'drive.controlsHint': 'PC: W/↑ Gas · S/↓ Bremse · Leertaste/E Weiche · C Kamera · R Reset (Shift+R Start) · V Blick zurück',
     'drive.loading': 'Lade Vulture V5.R & 3D-Strecke …',
     'drive.physicsModel': 'Leitkiel im Slot · Starre Hinterachse (RWD) · Freilaufende Vorderräder (wenig Grip)',
   },
@@ -477,6 +480,9 @@ export const TRANSLATIONS = {
     'drive.cam': 'Camera',
     'drive.setup': 'Setup',
     'drive.reset': 'Reset',
+    'drive.resetBtn': '↺ Reset',
+    'drive.reslotted': 'Back in slot!',
+    'drive.resetDone': 'Reset to Start/Finish.',
     'drive.audio': 'Audio',
     'drive.throttle': 'GAS',
     'drive.laneChange': 'SWITCH',
@@ -516,7 +522,7 @@ export const TRANSLATIONS = {
     'drive.floor.laminate': 'Oak Laminate',
     'drive.floor.table': 'Race Table (Felt)',
     'drive.floor.studio': 'Dark Studio',
-    'drive.controlsHint': 'PC: W/↑ Throttle · S/↓ Brake · Space/E Switch · C Camera · R Reset · V Reset Look',
+    'drive.controlsHint': 'PC: W/↑ Throttle · S/↓ Brake · Space/E Switch · C Camera · R Reset (Shift+R Start) · V Reset Look',
     'drive.loading': 'Loading Vulture V5.R & 3D Track …',
     'drive.physicsModel': 'Guide blade in slot · Solid rear axle (RWD) · Free front wheels (low grip)',
   }

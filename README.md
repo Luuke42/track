@@ -1,4 +1,4 @@
-# SlotTrack (`v0.1.0`)
+# SlotTrack (`v0.2.0`)
 
 Interaktive, statische GitHub-Pages-Web-App zum Planen, Randomisieren und physikbasierten 3D-Fahren von Slotcar-Strecken — zweisprachig auf **Deutsch & Englisch**.
 
@@ -15,10 +15,10 @@ Interaktive, statische GitHub-Pages-Web-App zum Planen, Randomisieren und physik
 - **Raumdesigner:** Raummaße (`B × T` in m) sowie Hindernisse/Möbel auf einem 10-cm-Raster einzeichnen (Vorlagen: Rechteck, L-Raum, U-Tisch, Säule).
 - **Teilebestand & Zufallsgenerator:** Eigenen Teilevorrat eintragen und geschlossene Rundkurse (inkl. optionaler Brücken/Überführungen, Randstreifen & Raumeinpassung) im Stil von `luuke42/omegasim` erzeugen.
 - **Physikbasierte 3D-Fahrt:**
-  - Echte Slotcar-Physik (`1000 Hz` Fixed-Timestep): Leitkiel im Slot, Hinterradantrieb über eine starre Hinterachse, freilaufende Vorderräder mit geringem Grip, kombinierter Reifenschlupf, Randstreifen-Grip vs. Abkante, Magnetkraft-Abfall bei Driftwinkel, Brücken-Steigung & Überhöhung, Abflug-Simulation und Leitplanken-Kollision.
+  - Echte 2-DOF-Lagrangian/Newton-Euler-Slotcar-Physik (`1000 Hz` Fixed-Timestep): Leitkiel im Slot mit gekoppelter Massenmatrix (Geradeziehen beim Gasgeben & exakte Impulserhaltung an Kurvenübergängen), Hinterradantrieb über eine starre Hinterachse, freilaufende Vorderräder, dynamische Längs-/Quer-Gewichtsverlagerung, kombinierter Pacejka/Brush-Reifenschlupf, Randstreifen-Grip vs. Abkante, Magnet-Abtrieb & seitliche Schienenzentrierung, Brücken-Steigung & Überhöhung, Abflug-Simulation und Leitplanken-Kontakt.
   - Einstellbare Fahrzeugparameter: **Magnetkraft**, **Gewicht**, **Geschwindigkeit**, **Maximaler Driftwinkel**, **Abflüge deaktivieren**, **Position des Leitkiels** und aktive Spur.
   - 7 Kameramodi (Verfolger, Nah, Motorhaube, Fahrer am Rand, Von oben, TV, Frei) + Kamera-Einstellungen (FOV, Abstand, Höhe, Dämpfung, dynamisches Tempo-FOV, Bodenoberfläche).
-  - Steuerung für **PC** (`W`/`↑`, `S`/`↓`, `Space`/`E` Weiche, `C` Kamera, `R` Reset, Gamepad API) und **Handy** (proportionaler vertikaler Daumen-Handregler).
+  - Steuerung für **PC** (`W`/`↑`, `S`/`↓`, `Space`/`E` Weiche, `C` Kamera, `R` Smart-Reset / `Shift+R` Start, Gamepad API inkl. `B`/`Select` Reset) und **Handy** (proportionaler vertikaler Daumen-Handregler + daumenerreichbare `↺ Reset`-Taste).
 - **Komplett auf Deutsch & Englisch (`DE | EN`)**.
 
 ## Lokal starten / Run Locally

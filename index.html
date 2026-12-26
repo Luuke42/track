@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#d93838">
-  <title>SlotTrack v0.1.0 — Slotcar Track Planner &amp; 3D Simulator</title>
+  <title>SlotTrack v0.2.0 — Slotcar Track Planner &amp; 3D Simulator</title>
   <link rel="icon" type="image/svg+xml" href="./favicon.svg">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="stylesheet" href="./css/style.css">
@@ -18,7 +18,7 @@
         <div class="brand-text">
           <div class="brand-title-row">
             <span class="brand-name">SlotTrack</span>
-            <span id="app-version" class="version-badge">v0.1.0</span>
+            <span id="app-version" class="version-badge">v0.2.0</span>
           </div>
           <span class="brand-sub" data-i18n="app.subtitle">Slotcar Streckenplaner &amp; 3D-Simulator</span>
         </div>
@@ -207,10 +207,13 @@
           </label>
         </aside>
 
-        <!-- Bottom Touch Controls (Mobile Hand-Controller Trigger + Switch) -->
+        <!-- Bottom Touch Controls (Mobile Hand-Controller Trigger + Reset + Switch) -->
         <div class="drive-touch-bar">
-          <button type="button" id="btn-touch-lane" class="touch-lane-btn" data-i18n="drive.laneChange">WEICHE</button>
-          <div class="pc-controls-hint" data-i18n="drive.controlsHint">PC: W/↑ Gas · S/↓ Bremse · Leertaste/E Weiche · C Kamera · R Reset · V Blick zurück</div>
+          <div class="touch-left-group">
+            <button type="button" id="btn-touch-reset" class="touch-reset-btn" data-i18n="drive.resetBtn">↺ Reset</button>
+            <button type="button" id="btn-touch-lane" class="touch-lane-btn" data-i18n="drive.laneChange">WEICHE</button>
+          </div>
+          <div class="pc-controls-hint" data-i18n="drive.controlsHint">PC: W/↑ Gas · S/↓ Bremse · Leertaste/E Weiche · C Kamera · R Reset (Shift+R Start) · V Blick zurück</div>
           <div id="throttle-trigger" class="throttle-trigger" role="slider" aria-label="Throttle" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
             <div class="throttle-fill" id="throttle-fill"></div>
             <span class="throttle-label" data-i18n="drive.throttle">GAS</span>

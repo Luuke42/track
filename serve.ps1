@@ -6,6 +6,6 @@ if (-not $py) {
   Write-Error "Python not found. Install Python 3 or run any static web server in $root."
   exit 1
 }
-Write-Host "Serving SlotTrack v0.1.0 at http://localhost:$Port/"
+Write-Host "Serving SlotTrack v0.2.0 at http://localhost:$Port/"
 Set-Location $root
 & $py -m http.server $Port
